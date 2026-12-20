@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth import hash_password, require_admin
 from app.config import ADMIN_TOKEN, GA_MEASUREMENT_ID
 from app.db import get_db
-from app.models import Broadcast, Business, Call, Job, Lead, TextMessage
+from app.models import Broadcast, Business, Call, Job, Lead, SmsOptOut, TextMessage
 from app.templates_env import templates
 
 router = APIRouter()
@@ -292,6 +292,21 @@ def unarchive_lead(
     return RedirectResponse(url=f"/admin/leads?q={q}&show=archived&page={page}", status_code=303)
 
 
+@router.post("/admin/leads/{lead_id}/delete", dependencies=[Depends(require_admin)])
+def delete_lead(
+    lead_id: int, q: str = Form(""), page: int = Form(1), db: Session = Depends(get_db)
+):
+    """Permanently removes an archived lead. Archiving first is deliberate: deleting is the second,
+    separate step, so a lead can't be lost from the active list by a single click."""
+    lead = db.get(Lead, lead_id)
+    if not lead:
+        raise HTTPException(status_code=404)
+    if lead.archived_at is not None:
+        db.delete(lead)
+        db.commit()
+    return RedirectResponse(url=f"/admin/leads?q={q}&show=archived&page={page}", status_code=303)
+
+
 @router.get("/admin/businesses", dependencies=[Depends(require_admin)])
 def list_businesses(
     request: Request, q: str = "", show: str = "active", page: int = 1, db: Session = Depends(get_db)
@@ -339,6 +354,67 @@ def unarchive_business(
     db.add(business)
     db.commit()
     return RedirectResponse(url=f"/admin/businesses?q={q}&show=archived&page={page}", status_code=303)
+
+
+def _business_data_counts(db: Session, business_id: int) -> dict:
+    return {
+        "calls": db.query(Call).filter(Call.business_id == business_id).count(),
+        "texts": db.query(TextMessage).filter(TextMessage.business_id == business_id).count(),
+        "broadcasts": db.query(Broadcast).filter(Broadcast.business_id == business_id).count(),
+        "jobs": db.query(Job).filter(Job.business_id == business_id).count(),
+        "opt_outs": db.query(SmsOptOut).filter(SmsOptOut.business_id == business_id).count(),
+    }
+
+
+@router.get("/admin/businesses/{business_id}/delete", dependencies=[Depends(require_admin)])
+def delete_business_form(business_id: int, request: Request, db: Session = Depends(get_db)):
+    business = db.get(Business, business_id)
+    if not business:
+        raise HTTPException(status_code=404)
+    if business.archived_at is None:
+        return RedirectResponse(url="/admin/businesses", status_code=303)
+    return templates.TemplateResponse(
+        request,
+        "admin_delete_business.html",
+        {"business": business, "counts": _business_data_counts(db, business.id), "error": None},
+    )
+
+
+@router.post("/admin/businesses/{business_id}/delete", dependencies=[Depends(require_admin)])
+def delete_business_submit(
+    business_id: int,
+    request: Request,
+    confirm_name: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    """Permanently removes an archived business and everything that belongs to it. The business
+    name has to be typed back, so this can't happen by accident."""
+    business = db.get(Business, business_id)
+    if not business:
+        raise HTTPException(status_code=404)
+    if business.archived_at is None:
+        return RedirectResponse(url="/admin/businesses", status_code=303)
+    if confirm_name.strip() != business.name:
+        return templates.TemplateResponse(
+            request,
+            "admin_delete_business.html",
+            {
+                "business": business,
+                "counts": _business_data_counts(db, business.id),
+                "error": "That doesn't match the business name, so nothing was deleted.",
+            },
+            status_code=400,
+        )
+    # The foreign keys have no cascade, so children go first: texts point at calls and broadcasts.
+    try:
+        for model in (TextMessage, Call, Broadcast, Job, SmsOptOut):
+            db.query(model).filter(model.business_id == business.id).delete(synchronize_session=False)
+        db.delete(business)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return RedirectResponse(url="/admin/businesses?show=archived", status_code=303)
 
 
 @router.post("/admin/businesses", dependencies=[Depends(require_admin)])

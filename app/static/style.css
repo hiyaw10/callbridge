@@ -701,3 +701,6 @@ td.wrap { white-space: normal; }
 
   .reply-form { min-width: 0; width: 100%; }
 }
+
+.btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn-danger:hover { filter: brightness(0.92); }

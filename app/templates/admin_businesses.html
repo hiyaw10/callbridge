@@ -108,6 +108,7 @@
                 <input type="hidden" name="page" value="{{ page }}">
                 <button type="submit" class="btn btn-secondary btn-sm">Restore</button>
               </form>
+              <a href="/admin/businesses/{{ b.id }}/delete" class="btn btn-danger btn-sm" style="margin-top: 0.35rem;">Delete</a>
               {% else %}
               <form method="post" action="/admin/businesses/{{ b.id }}/archive">
                 <input type="hidden" name="q" value="{{ q }}">

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Admin — Delete Business{% endblock %}
+
+{% block nav %}
+<div class="topnav">
+  <div class="topnav-inner">
+    <span class="brand">
+      <img class="brand-logo" src="/static/brand/logo.png" alt="CallBridge" width="181" height="38">
+      <span class="brand-tag">Admin</span>
+    </span>
+    <div class="nav-right">
+      <a href="/admin/businesses?show=archived" class="btn btn-secondary btn-sm">Back</a>
+      <a href="/admin/logout" class="btn btn-secondary btn-sm">Log out</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block body %}
+<div class="container page">
+  <div class="page-header">
+    <div>
+      <h1>Delete {{ business.name }}</h1>
+      <p>This permanently removes the business and all of its data. It cannot be undone.</p>
+    </div>
+  </div>
+
+  {% if error %}<div class="alert" style="max-width: 600px;">{{ error }}</div>{% endif %}
+
+  <div class="section">
+    <div class="card card-pad" style="max-width: 600px;">
+      <p style="margin-top: 0;"><strong>What will be deleted:</strong></p>
+      <ul>
+        <li>The business account and login ({{ business.owner_email }})</li>
+        <li>{{ counts.calls }} call{{ "" if counts.calls == 1 else "s" }}</li>
+        <li>{{ counts.texts }} text message{{ "" if counts.texts == 1 else "s" }}</li>
+        <li>{{ counts.broadcasts }} announcement{{ "" if counts.broadcasts == 1 else "s" }}</li>
+        <li>{{ counts.jobs }} job{{ "" if counts.jobs == 1 else "s" }}</li>
+        <li>{{ counts.opt_outs }} STOP / opt-out record{{ "" if counts.opt_outs == 1 else "s" }}</li>
+      </ul>
+      <p style="font-size: 0.85rem; color: var(--text-muted);">
+        Its Twilio number ({{ business.twilio_number }}) is not released by this. Until you point it elsewhere
+        or release it in Twilio, callers to it will just hear the call end. A matching lead, if any, is kept.
+        To keep the data but hide the business, leave it archived instead.
+      </p>
+      <form method="post" action="/admin/businesses/{{ business.id }}/delete">
+        <div class="field">
+          <label for="confirm_name">Type the business name to confirm: <strong>{{ business.name }}</strong></label>
+          <input type="text" id="confirm_name" name="confirm_name" autocomplete="off" required>
+        </div>
+        <button type="submit" class="btn btn-danger">Delete permanently</button>
+        <a href="/admin/businesses?show=archived" class="btn btn-secondary">Cancel</a>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
