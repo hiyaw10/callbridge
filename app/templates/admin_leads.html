@@ -79,6 +79,11 @@
                 <input type="hidden" name="page" value="{{ page }}">
                 <button type="submit" class="btn btn-secondary btn-sm">Restore</button>
               </form>
+              <form method="post" action="/admin/leads/{{ lead.id }}/delete" style="margin-top: 0.35rem;" onsubmit="return confirm('Permanently delete this lead? This cannot be undone.');">
+                <input type="hidden" name="q" value="{{ q }}">
+                <input type="hidden" name="page" value="{{ page }}">
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
               {% else %}
               <form method="post" action="/admin/leads/{{ lead.id }}/archive">
                 <input type="hidden" name="q" value="{{ q }}">
